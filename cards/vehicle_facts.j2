@@ -1,0 +1,71 @@
+<style>
+.c{container-type:inline-size;color:var(--primary-text-color);font-size:13px;--ok:#8fbf8a;--warn:#f3c48c;--bad:#f0a199;--ev:#8fbf8a;--line:var(--divider-color,rgba(255,255,255,.1));--tile:rgba(255,255,255,.045)}
+.c *{box-sizing:border-box}
+.c-in{display:flex;flex-direction:column}
+.c-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.c-ico{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color);display:flex;align-items:center;justify-content:center;flex:none}
+.c-ico ha-icon{--mdc-icon-size:22px}
+.c-t{font-size:16px;font-weight:600;line-height:1.2}
+.c-s{color:var(--secondary-text-color);font-size:12px;margin-top:2px}
+.c-grid{display:grid;gap:8px}
+.c-tile{background:var(--tile);border-radius:14px;padding:12px 12px 10px;min-width:0}
+.c-top{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:11px;margin-bottom:8px}
+.c-top ha-icon{--mdc-icon-size:16px;color:var(--primary-color);flex:none}
+.c-v{font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap}
+.c-v small{font-size:12px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.c-v.ok{color:var(--ok)}.c-v.warn{color:var(--warn)}.c-v.bad{color:var(--bad)}
+.c-l{color:var(--secondary-text-color);font-size:11px;margin-top:4px;line-height:1.35}
+.c-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden;display:flex}
+.c-bar i{display:block;height:100%;background:var(--primary-color)}
+.c-bar i.ev{background:var(--ev)}.c-bar i.ok{background:var(--ok)}.c-bar i.warn{background:var(--warn)}.c-bar i.bad{background:var(--bad)}
+.c-foot{margin-top:12px;color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:flex-start}
+.c-foot ha-icon{--mdc-icon-size:16px;flex:none}
+.c-pill{display:inline-block;min-width:30px;text-align:center;border-radius:9px;padding:2px 7px;font-size:11px;font-weight:600}
+.c-pill.g{background:rgba(143,191,138,.22);color:#a9d6a4}.c-pill.o{background:rgba(245,186,120,.22);color:#f3c48c}.c-pill.r{background:rgba(232,128,120,.22);color:#f0a199}
+@container (min-width:420px){.c-in{min-height:470px}}.c-g2{grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr}.c-tile{display:flex;flex-direction:column;justify-content:center}
+</style>
+{% macro f(x, d=0) %}{{ ('{:,.%df}' % d).format(x | float(0)) | replace(',', '§') | replace('.', ',') | replace('§', '.') }}{% endmacro %}
+{% set cfg = {'MNT': {'m': 12, 'km': 15000}, 'HSC': {'m': 12, 'km': 15000}} %}
+{% set odo = states('sensor.corolla_kilometerzahler') | float(0) %}
+{% set svcs = state_attr('sensor.aussenbereich_corolla_last_service_detail', 'services') or [] %}
+{% set mnl = svcs | selectattr('category', 'eq', 'MNT') | sort(attribute='date') | list %}
+{% set hsl = svcs | selectattr('category', 'eq', 'HSC') | sort(attribute='date') | list %}
+{% set mnt = (mnl | last) if mnl | length > 0 else none %}
+{% set hsc = (hsl | last) if hsl | length > 0 else none %}
+{% set same = mnt and hsc and mnt.date == hsc.date and (mnt.odometer | float(0)) == (hsc.odometer | float(0)) %}
+{% set kmpd = (states('sensor.corolla_aktuelle_jahresstatistiken') | float(0)) / now().timetuple().tm_yday %}
+{% set lights = states('sensor.aussenbereich_corolla_warning_lights') | int(0) %}
+{% set warns = state_attr('binary_sensor.aussenbereich_corolla_vehicle_health', 'warnings') or [] %}
+{% set health = states('binary_sensor.aussenbereich_corolla_vehicle_health') %}
+{% set notif = states('sensor.aussenbereich_corolla_notifications') | int(0) %}
+{% set rep = states('sensor.corolla_status_last_reported_by_car') %}
+{% set rep_ok = rep not in ['unknown', 'unavailable', 'none', ''] %}
+{% set age = (as_timestamp(now()) - as_timestamp(rep)) if rep_ok else 0 %}
+{% set base = mnt if mnt else hsc %}
+{% set since = (odo - (base.odometer | float(0))) if base else none %}
+{% set lim = cfg.MNT.km %}
+{% set nx = namespace(d=none, key='', date_over=none, km_over=none, km_left=0, due='') %}
+{% for key, svc in [('MNT', mnt), ('HSC', hsc)] %}
+  {% if svc %}
+    {% set c = cfg[key] %}
+    {% set km_left = c.km - (odo - (svc.odometer | float(0))) %}
+    {% set d_date = (as_timestamp(svc.date) + c.m * 30.4375 * 86400 - as_timestamp(now())) / 86400 %}
+    {% set d_km = (km_left / kmpd) if kmpd > 0 else 9999 %}
+    {% set d = [d_date, d_km] | min %}
+    {% if nx.d is none or d < nx.d %}
+      {% set nx.d = d %}{% set nx.key = ('Wartung und Hybrid-Check' if same else ('Wartung' if key == 'MNT' else 'Hybrid-Check')) %}
+      {% set nx.date_over = (-d_date) if d_date <= 0 else none %}{% set nx.km_over = (-km_left) if km_left <= 0 else none %}
+      {% set nx.km_left = km_left %}{% set nx.due = ('Zeitlimit' if d_date <= d_km else 'km-Limit') ~ ' · ca. ' ~ ((as_timestamp(now()) + d * 86400) | timestamp_custom('%d.%m.%Y')) %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+{% set age_txt = (('vor ' ~ ((age / 60) | round(0) | int) ~ ' Min') if age < 3600 else (('vor ' ~ ((age / 3600) | round(0) | int) ~ ' Std') if age < 172800 else ('vor ' ~ ((age / 86400) | round(0) | int) ~ ' Tagen'))) if rep_ok else '–' %}
+<div class="c"><div class="c-in">
+  <div class="c-head"><div class="c-ico"><ha-icon icon="mdi:car-info"></ha-icon></div><div><div class="c-t">Toyota Corolla Touring Sports</div><div class="c-s">Hybrid · Baujahr 2019 · Rot</div></div></div>
+  <div class="c-grid c-g2" style="flex:1">
+    <div class="c-tile"><div class="c-top"><ha-icon icon="mdi:counter"></ha-icon>Kilometerstand</div><div class="c-v">{{ f(odo) }}<small>km</small></div><div class="c-l">Gesamtstrecke</div></div>
+    <div class="c-tile"><div class="c-top"><ha-icon icon="mdi:wrench-clock"></ha-icon>Seit letzter Wartung</div>{% if base %}<div class="c-v {{ 'bad' if since > lim else '' }}">{{ f(since) }}<small>km</small></div><div class="c-l">{{ 'Wartung + Hybrid-Check' if same else ('Wartung' if mnt else 'Hybrid-Check') }} am {{ as_timestamp(base.date) | timestamp_custom('%d.%m.%Y') }} bei {{ f(base.odometer) }} km{% if hsc and not same %} · Hybrid-Check {{ as_timestamp(hsc.date) | timestamp_custom('%d.%m.%Y') }}{% endif %}</div><div class="c-bar"><i class="{{ 'bad' if since > lim else '' }}" style="width:{{ [[since / lim * 100, 0] | max, 100] | min }}%"></i></div>{% else %}<div class="c-v">–</div><div class="c-l">Kein Eintrag im Serviceverlauf</div>{% endif %}</div>
+    <div class="c-tile"><div class="c-top"><ha-icon icon="mdi:calendar-clock"></ha-icon>Nächste Fälligkeit</div>{% if nx.d is none %}<div class="c-v">–</div><div class="c-l">Kein Eintrag im Serviceverlauf</div>{% elif nx.d <= 0 %}<div class="c-v bad">Überfällig</div><div class="c-l">{{ nx.key }}{% if nx.date_over is not none %}: Zeitlimit ({{ cfg.MNT.m }} Monate) seit {{ f(nx.date_over) }} Tagen{% endif %}{% if nx.km_over is not none %}{{ ' ·' if nx.date_over is not none else ':' }} {{ f(nx.km_over) }} km über dem Limit von {{ f(lim) }} km{% endif %}</div><div class="c-bar"><i class="bad" style="width:100%"></i></div>{% else %}<div class="c-v {{ 'warn' if nx.d < 30 else '' }}">{{ f(nx.d) }}<small>Tage</small></div><div class="c-l">{{ nx.key }} · {{ nx.due }} · {{ f(nx.km_left) }} km übrig</div><div class="c-bar"><i class="{{ 'warn' if nx.d < 30 else 'ok' }}" style="width:{{ [[100 - nx.d / (cfg.MNT.m * 30.4375) * 100, 0] | max, 100] | min }}%"></i></div>{% endif %}</div>
+    <div class="c-tile"><div class="c-top"><ha-icon icon="mdi:car-wrench"></ha-icon>Fahrzeugzustand</div><div class="c-v {{ 'ok' if health == 'off' and lights == 0 else 'warn' }}">{{ 'In Ordnung' if health == 'off' and lights == 0 else ((warns | length + lights) ~ ' Hinweis' ~ ('e' if (warns | length + lights) != 1 else '')) }}</div><div class="c-l">{{ ('Keine Leuchten · ' ~ notif ~ ' Meldungen') if health == 'off' and lights == 0 else ((warns | join(', ')) ~ (' · ' ~ lights ~ ' Leuchten' if lights > 0 else '')) }}</div></div>
+  </div>
+</div></div>

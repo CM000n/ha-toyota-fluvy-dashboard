@@ -1,0 +1,54 @@
+<style>
+.c{container-type:inline-size;color:var(--primary-text-color);font-size:13px;--ok:#8fbf8a;--warn:#f3c48c;--bad:#f0a199;--ev:#8fbf8a;--line:var(--divider-color,rgba(255,255,255,.1));--tile:rgba(255,255,255,.045)}
+.c *{box-sizing:border-box}
+.c-in{display:flex;flex-direction:column}
+.c-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.c-ico{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color);display:flex;align-items:center;justify-content:center;flex:none}
+.c-ico ha-icon{--mdc-icon-size:22px}
+.c-t{font-size:16px;font-weight:600;line-height:1.2}
+.c-s{color:var(--secondary-text-color);font-size:12px;margin-top:2px}
+.c-grid{display:grid;gap:8px}
+.c-tile{background:var(--tile);border-radius:14px;padding:12px 12px 10px;min-width:0}
+.c-top{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:11px;margin-bottom:8px}
+.c-top ha-icon{--mdc-icon-size:16px;color:var(--primary-color);flex:none}
+.c-v{font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap}
+.c-v small{font-size:12px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.c-v.ok{color:var(--ok)}.c-v.warn{color:var(--warn)}.c-v.bad{color:var(--bad)}
+.c-l{color:var(--secondary-text-color);font-size:11px;margin-top:4px;line-height:1.35}
+.c-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden;display:flex}
+.c-bar i{display:block;height:100%;background:var(--primary-color)}
+.c-bar i.ev{background:var(--ev)}.c-bar i.ok{background:var(--ok)}.c-bar i.warn{background:var(--warn)}.c-bar i.bad{background:var(--bad)}
+.c-foot{margin-top:12px;color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:flex-start}
+.c-foot ha-icon{--mdc-icon-size:16px;flex:none}
+.c-pill{display:inline-block;min-width:30px;text-align:center;border-radius:9px;padding:2px 7px;font-size:11px;font-weight:600}
+.c-pill.g{background:rgba(143,191,138,.22);color:#a9d6a4}.c-pill.o{background:rgba(245,186,120,.22);color:#f3c48c}.c-pill.r{background:rgba(232,128,120,.22);color:#f0a199}
+@container (min-width:420px){.c-in{min-height:340px}}
+</style>
+{% macro f(x, d=0) %}{{ ('{:,.%df}' % d).format(x | float(0)) | replace(',', '§') | replace('.', ',') | replace('§', '.') }}{% endmacro %}
+{% set T = 'sensor.corolla_fahrtenhistorie' %}
+{% set d = state_attr(T, 'daily') or [] %}
+{% set n = d | length %}
+{% set mx = ([5] + (d | map(attribute='km') | list)) | max %}
+{% set tot = d | map(attribute='km') | sum %}
+{% set evt = d | map(attribute='ev_km') | sum %}
+{% set ns = namespace(pts=[]) %}
+{% for i in range(n) %}
+  {% set lo = [i - 6, 0] | max %}
+  {% set w = d[lo:i + 1] | map(attribute='km') | list %}
+  {% set avg = (w | sum) / (w | length) %}
+  {% set ns.pts = ns.pts + [((i + 0.5) / n * 100) | round(2) ~ ',' ~ (100 - avg / mx * 100) | round(2)] %}
+{% endfor %}
+<div class="c"><div class="c-in">
+  <div class="c-head"><div class="c-ico"><ha-icon icon="mdi:chart-bar"></ha-icon></div><div><div class="c-t">Kilometer pro Tag · letzte 30 Tage</div><div class="c-s">{{ f(tot, 0) }} km · {{ f(tot / 30, 1) }} km/Tag Ø · Linie = 7-Tage-Schnitt</div></div></div>
+  <div style="position:relative;flex:1;min-height:190px;display:flex;align-items:stretch;gap:3px;padding-left:30px;border-bottom:1px solid var(--line)">
+    {% for t in [1, 0.5, 0] %}<div style="position:absolute;left:0;right:0;bottom:{{ t * 100 }}%;border-top:1px dashed var(--line);{% if t == 0 %}display:none{% endif %}"><span style="position:absolute;left:0;top:-7px;font-size:9.5px;color:var(--secondary-text-color)">{{ f(mx * t) }}</span></div>{% endfor %}
+    {% for x in d %}
+      {% set h = (x.km / mx * 100) %}{% set eh = (x.ev_km / mx * 100) %}
+      <div title="{{ x.wd }} {{ x.date }} · {{ f(x.km, 1) }} km ({{ f(x.ev_km, 1) }} km elektrisch)" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;position:relative"><div style="display:flex;flex-direction:column;border-radius:4px 4px 0 0;overflow:hidden;height:{{ h | round(1) }}%"><i style="display:block;flex:1;background:var(--primary-color)"></i><i style="display:block;height:{{ (eh / h * 100) | round(0) if h > 0 else 0 }}%;background:var(--ev)"></i></div></div>
+    {% endfor %}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;left:30px;right:0;top:0;width:calc(100% - 30px);height:100%;pointer-events:none"><polyline points="{{ ns.pts | join(' ') }}" fill="none" stroke="var(--primary-text-color)" stroke-opacity=".75" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+  </div>
+  <div style="display:flex;padding-left:30px;gap:3px;margin-top:5px">
+    {% for x in d %}<span style="flex:1;font-size:8.5px;color:var(--secondary-text-color);text-align:center;white-space:nowrap;overflow:visible">{{ x.date[:2] if loop.index % 5 == 1 else '' }}</span>{% endfor %}
+  </div>
+</div></div>

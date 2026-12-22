@@ -1,0 +1,71 @@
+<style>
+.c{container-type:inline-size;color:var(--primary-text-color);font-size:13px;--ok:#8fbf8a;--warn:#f3c48c;--bad:#f0a199;--ev:#8fbf8a;--line:var(--divider-color,rgba(255,255,255,.1));--tile:rgba(255,255,255,.045)}
+.c *{box-sizing:border-box}
+.c-in{display:flex;flex-direction:column}
+.c-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.c-ico{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color);display:flex;align-items:center;justify-content:center;flex:none}
+.c-ico ha-icon{--mdc-icon-size:22px}
+.c-t{font-size:16px;font-weight:600;line-height:1.2}
+.c-s{color:var(--secondary-text-color);font-size:12px;margin-top:2px}
+.c-grid{display:grid;gap:8px}
+.c-tile{background:var(--tile);border-radius:14px;padding:12px 12px 10px;min-width:0}
+.c-top{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:11px;margin-bottom:8px}
+.c-top ha-icon{--mdc-icon-size:16px;color:var(--primary-color);flex:none}
+.c-v{font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap}
+.c-v small{font-size:12px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.c-v.ok{color:var(--ok)}.c-v.warn{color:var(--warn)}.c-v.bad{color:var(--bad)}
+.c-l{color:var(--secondary-text-color);font-size:11px;margin-top:4px;line-height:1.35}
+.c-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden;display:flex}
+.c-bar i{display:block;height:100%;background:var(--primary-color)}
+.c-bar i.ev{background:var(--ev)}.c-bar i.ok{background:var(--ok)}.c-bar i.warn{background:var(--warn)}.c-bar i.bad{background:var(--bad)}
+.c-foot{margin-top:12px;color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:flex-start}
+.c-foot ha-icon{--mdc-icon-size:16px;flex:none}
+.c-pill{display:inline-block;min-width:30px;text-align:center;border-radius:9px;padding:2px 7px;font-size:11px;font-weight:600}
+.c-pill.g{background:rgba(143,191,138,.22);color:#a9d6a4}.c-pill.o{background:rgba(245,186,120,.22);color:#f3c48c}.c-pill.r{background:rgba(232,128,120,.22);color:#f0a199}
+@container (min-width:420px){.c-in{min-height:470px}}
+</style>
+{% macro f(x, d=0) %}{{ ('{:,.%df}' % d).format(x | float(0)) | replace(',', '§') | replace('.', ',') | replace('§', '.') }}{% endmacro %}
+{% macro col(door, lock) %}{{ 'bad' if is_state(door, 'on') else ('warn' if lock and is_state(lock, 'on') else 'ok') }}{% endmacro %}
+{% macro win(w) %}{{ 'bad' if is_state(w, 'on') else 'ok' }}{% endmacro %}
+{% set P = 'binary_sensor.corolla_' %}
+{% set fl = col(P ~ 'fahrertur', P ~ 'verriegelung_fahrertur') %}
+{% set fr = col(P ~ 'beifahrertur', P ~ 'verriegelung_beifahrertur') %}
+{% set rl = col(P ~ 'linke_rucksitztur', P ~ 'verriegelung_linke_rucksitztur') %}
+{% set rr = col(P ~ 'rechte_rucksitztur', P ~ 'verriegelung_rechte_rucksitztur') %}
+{% set tr = col(P ~ 'kofferraumklappe', P ~ 'verriegelung_kofferraumklappe') %}
+{% set hd = col(P ~ 'motorhaube', none) %}
+{% set wfl = win(P ~ 'fenster_fahrertur') %}{% set wfr = win(P ~ 'fenster_beifahrertur') %}{% set wrl = win(P ~ 'fenster_linke_rucksitztur') %}{% set wrr = win(P ~ 'fenster_rechte_rucksitztur') %}
+{% set all = [fl, fr, rl, rr, tr, hd, wfl, wfr, wrl, wrr] %}
+{% set health = states('binary_sensor.aussenbereich_corolla_vehicle_health') %}
+{% set lights = states('sensor.aussenbereich_corolla_warning_lights') | int(0) %}
+{% set warns = state_attr('binary_sensor.aussenbereich_corolla_vehicle_health', 'warnings') or [] %}
+{% set state = 'bad' if 'bad' in all else ('warn' if 'warn' in all else 'ok') %}
+{% set pic = state_attr('device_tracker.corolla_parkposition', 'entity_picture') %}
+{% set latest = state_attr('sensor.aussenbereich_corolla_notifications', 'latest') or [] %}
+<div class="c"><div class="c-in" style="justify-content:space-between;gap:10px">
+  <div class="c-head" style="margin-bottom:0"><div class="c-ico" style="background:color-mix(in srgb,var(--{{ state }}) 22%,transparent);color:var(--{{ state }})"><ha-icon icon="{{ 'mdi:check-bold' if state == 'ok' else 'mdi:alert' }}"></ha-icon></div><div><div class="c-t" style="color:var(--{{ state }})">{{ 'Alles in Ordnung' if state == 'ok' else ('Nicht verriegelt' if state == 'warn' else 'Etwas ist offen') }}</div><div class="c-s">{{ 'Alle geschlossen und verriegelt' if state == 'ok' else ('Alles geschlossen, aber nicht verriegelt' if state == 'warn' else 'Bitte prüfen') }}</div></div></div>
+  <div style="display:flex;align-items:center;gap:6px">
+    {% if pic %}<img src="{{ pic }}" alt="" style="flex:1;min-width:0;width:62%;object-fit:contain">{% endif %}
+    <div style="flex:none;width:34%;display:flex;flex-direction:column;align-items:center">
+  <svg viewBox="0 0 140 250" style="width:100%;max-width:110px;display:block">
+    <rect x="30" y="14" width="80" height="222" rx="36" fill="rgba(255,255,255,.05)" stroke="var(--line)"/>
+    <rect x="38" y="20" width="64" height="46" rx="22" fill="var(--{{ hd }})" opacity=".8"/>
+    <rect x="38" y="196" width="64" height="38" rx="18" fill="var(--{{ tr }})" opacity=".8"/>
+    <rect x="40" y="76" width="60" height="112" rx="12" fill="rgba(255,255,255,.06)"/>
+    <rect x="22" y="78" width="12" height="52" rx="4" fill="var(--{{ fl }})" opacity=".85"/><rect x="22" y="134" width="12" height="52" rx="4" fill="var(--{{ rl }})" opacity=".85"/>
+    <rect x="106" y="78" width="12" height="52" rx="4" fill="var(--{{ fr }})" opacity=".85"/><rect x="106" y="134" width="12" height="52" rx="4" fill="var(--{{ rr }})" opacity=".85"/>
+    <rect x="37" y="82" width="5" height="44" rx="2" fill="var(--{{ wfl }})" opacity=".6"/><rect x="37" y="138" width="5" height="44" rx="2" fill="var(--{{ wrl }})" opacity=".6"/>
+    <rect x="98" y="82" width="5" height="44" rx="2" fill="var(--{{ wfr }})" opacity=".6"/><rect x="98" y="138" width="5" height="44" rx="2" fill="var(--{{ wrr }})" opacity=".6"/>
+  </svg>
+    </div>
+  </div>
+  {% set doors_bad = [fl, fr, rl, rr, tr] | select('eq', 'bad') | list | length > 0 %}
+  {% set win_bad = [wfl, wfr, wrl, wrr] | select('eq', 'bad') | list | length > 0 %}
+  {% set unl = [fl, fr, rl, rr, tr] | select('eq', 'warn') | list | length > 0 %}
+  <div class="c-grid" style="grid-template-columns:repeat(2,1fr);text-align:left">
+    <div class="c-tile" style="padding:9px 12px"><div class="c-top" style="margin-bottom:4px"><ha-icon icon="mdi:car-door"></ha-icon>Türen</div><div class="c-v {{ 'bad' if doors_bad else 'ok' }}" style="font-size:15px">{{ 'Offen' if doors_bad else 'Geschlossen' }}</div></div>
+    <div class="c-tile" style="padding:9px 12px"><div class="c-top" style="margin-bottom:4px"><ha-icon icon="mdi:car-back"></ha-icon>Motorhaube</div><div class="c-v {{ 'bad' if hd == 'bad' else 'ok' }}" style="font-size:15px">{{ 'Offen' if hd == 'bad' else 'Geschlossen' }}</div></div>
+    <div class="c-tile" style="padding:9px 12px"><div class="c-top" style="margin-bottom:4px"><ha-icon icon="mdi:car-windshield-outline"></ha-icon>Fenster</div><div class="c-v {{ 'bad' if win_bad else 'ok' }}" style="font-size:15px">{{ 'Offen' if win_bad else 'Geschlossen' }}</div></div>
+    <div class="c-tile" style="padding:9px 12px"><div class="c-top" style="margin-bottom:4px"><ha-icon icon="mdi:lock"></ha-icon>Verriegelung</div><div class="c-v {{ 'warn' if unl else 'ok' }}" style="font-size:15px">{{ 'Entriegelt' if unl else 'Verriegelt' }}</div></div>
+  </div>
+</div></div>

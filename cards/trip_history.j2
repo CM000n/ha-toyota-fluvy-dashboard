@@ -1,0 +1,127 @@
+<style>
+.ft{container-type:inline-size;color:var(--primary-text-color);font-size:13px;--ft-ev:#8fbf8a;--ft-line:var(--divider-color,rgba(255,255,255,.1));--ft-tile:rgba(255,255,255,.045)}
+.ft *{box-sizing:border-box}
+.ft-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.ft-ico{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color);display:flex;align-items:center;justify-content:center;flex:none}
+.ft-ico ha-icon{--mdc-icon-size:22px}
+.ft-t{font-size:16px;font-weight:600;line-height:1.2}
+.ft-s{color:var(--secondary-text-color);font-size:12px;margin-top:2px}
+.ft-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px}
+.ft-tile{background:var(--ft-tile);border-radius:14px;padding:12px 12px 10px;min-width:0}
+.ft-tv{font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap}
+.ft-tv small{font-size:12px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.ft-tl{color:var(--secondary-text-color);font-size:11px;margin-top:4px;line-height:1.3}
+.ft-h{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color);font-weight:600;margin:0 0 10px}
+.ft-h span{text-transform:none;letter-spacing:0;font-weight:400}
+.ft-chart{display:flex;align-items:flex-end;gap:8px;height:190px;margin-bottom:22px;padding-top:6px}
+.ft-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.ft-val{font-size:10.5px;color:var(--primary-text-color);margin-bottom:4px;white-space:nowrap}
+.ft-bar{width:78%;max-width:46px;border-radius:7px;overflow:hidden;display:flex;flex-direction:column;background:var(--primary-color)}
+.ft-bar i{display:block;width:100%}
+.ft-bar i.ev{background:var(--ft-ev)}
+.ft-lab{font-size:10px;color:var(--secondary-text-color);margin-top:6px;white-space:nowrap}
+.ft-cols>div{min-width:0}.ft-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;align-items:start}
+.ft-tab{width:100%;border-collapse:collapse}
+.ft-tab th{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color);font-weight:600;text-align:left;padding:0 4px 10px 0}
+.ft-tab td{padding:9px 4px 9px 0;border-top:1px dashed var(--ft-line);white-space:nowrap}
+.ft-tab td.b{font-weight:600}
+.ft-pill{display:inline-block;min-width:30px;text-align:center;border-radius:9px;padding:2px 7px;font-size:11px;font-weight:600}
+.ft-pill.g{background:rgba(143,191,138,.22);color:#a9d6a4}
+.ft-pill.o{background:rgba(245,186,120,.22);color:#f3c48c}
+.ft-pill.r{background:rgba(232,128,120,.22);color:#f0a199}
+.ft-heat{display:grid;grid-template-columns:22px repeat(24,minmax(0,1fr));gap:3px;margin-bottom:22px}
+.ft-heat b{font-size:10px;font-weight:400;color:var(--secondary-text-color);display:flex;align-items:center}
+.ft-heat u{text-decoration:none;font-size:10px;color:var(--secondary-text-color);grid-column:span 3}
+.ft-heat s{aspect-ratio:1;border-radius:3px;display:block;border:1px solid var(--ft-line);text-decoration:none}
+.ft-trip{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px dashed var(--ft-line)}
+.ft-trip:first-of-type{border-top:0}
+.ft-tm{flex:1;min-width:0}
+.ft-tm b{font-weight:600;display:block}
+.ft-tm span{color:var(--secondary-text-color);font-size:11.5px}
+.ft-km{font-size:18px;font-weight:600;white-space:nowrap}
+.ft-km small{font-size:11px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.ft-foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--ft-line);color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:center}
+.ft-foot ha-icon{--mdc-icon-size:16px;flex:none}
+@container (max-width:760px){.ft-tiles{grid-template-columns:repeat(3,1fr)}.ft-cols{grid-template-columns:minmax(0,1fr)}.ft-tab th:nth-child(4),.ft-tab td:nth-child(4){display:none}}
+@container (max-width:460px){.ft-tiles{grid-template-columns:repeat(2,1fr)}.ft-chart{gap:4px}.ft-val{font-size:9px}.ft-col:nth-child(even) .ft-lab{visibility:hidden}.ft-lab{font-size:9px}.ft-tab th:nth-child(2),.ft-tab td:nth-child(2){display:none}.ft-tab td{font-size:12px;padding-right:2px}.ft-tab th{font-size:9.5px;letter-spacing:0;padding-right:2px}.ft-heat{gap:2px}}
+.ft-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.ft-tabs button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:12px;color:var(--secondary-text-color);background:var(--ft-tile);border:1px solid transparent;white-space:nowrap}
+.ft-tabs button:hover{color:var(--primary-text-color)}
+.ft-tabs button.on{background:color-mix(in srgb,var(--primary-color) 22%,transparent);color:var(--primary-text-color);border-color:color-mix(in srgb,var(--primary-color) 55%,transparent);font-weight:600}
+.ft-empty{color:var(--secondary-text-color);font-size:12px;padding:8px 0}
+.ft-bar.z{background:transparent}
+</style>
+{% set sel = states('input_select.corolla_fahrten_zeitraum') %}
+{% set opts = ['Diese Woche', 'Letzte Woche', 'Dieser Monat', 'Letzter Monat', 'Dieses Jahr', 'Letztes Jahr', 'Gesamt'] %}
+{% set ents = {'Diese Woche': 'sensor.corolla_fahrten_diese_woche', 'Letzte Woche': 'sensor.corolla_fahrten_letzte_woche', 'Dieser Monat': 'sensor.corolla_fahrten_dieser_monat', 'Letzter Monat': 'sensor.corolla_fahrten_letzter_monat', 'Dieses Jahr': 'sensor.corolla_fahrten_dieses_jahr', 'Letztes Jahr': 'sensor.corolla_fahrten_letztes_jahr', 'Gesamt': 'sensor.corolla_fahrtenhistorie'} %}
+{% if sel not in opts %}{% set sel = 'Gesamt' %}{% endif %}
+{% set e = ents[sel] %}
+{% macro f(x, d=0) %}{{ ('{:,.%df}' % d).format(x | float(0)) | replace(',', '§') | replace('.', ',') | replace('§', '.') }}{% endmacro %}
+{% macro pill(s) %}{% if s %}<span class="ft-pill {{ 'g' if s >= 80 else ('o' if s >= 70 else 'r') }}">{{ s }}</span>{% endif %}{% endmacro %}
+{% set buckets = state_attr(e, 'buckets') or [] %}
+{% set recent = state_attr(e, 'recent') or [] %}
+{% set heat = state_attr(e, 'heat') or [] %}
+{% set cnt = states(e) | int(0) %}
+{% set mx = ([1] + (buckets | map(attribute='km') | list)) | max %}
+{% set hmx = ([0.1] + (heat | list)) | max %}
+{% set days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
+{% set nb = buckets | length %}
+<div class="ft">
+  <div class="ft-head">
+    <div class="ft-ico"><ha-icon icon="mdi:history"></ha-icon></div>
+    <div>
+      <div class="ft-t">Fahrtenhistorie</div>
+      <div class="ft-s">{{ sel }} · {{ f(cnt) }} Fahrten · {{ state_attr(e, 'range') }}</div>
+    </div>
+  </div>
+  <div class="ft-tabs">
+    {% for o in opts %}<button class="{{ 'on' if o == sel else '' }}" onclick="document.querySelector('home-assistant').hass.callService('input_select','select_option',{entity_id:'input_select.corolla_fahrten_zeitraum',option:'{{ o }}'})">{{ o }}</button>{% endfor %}
+  </div>
+  <div class="ft-tiles">
+    <div class="ft-tile"><div class="ft-tv">{{ f(cnt) }}</div><div class="ft-tl">Fahrten</div></div>
+    <div class="ft-tile"><div class="ft-tv">{{ f(state_attr(e, 'km'), 0 if (state_attr(e, 'km') | float(0)) >= 1000 else 1) }}</div><div class="ft-tl">km</div></div>
+    <div class="ft-tile"><div class="ft-tv">{{ state_attr(e, 'hours_label') }}</div><div class="ft-tl">Fahrzeit</div></div>
+    <div class="ft-tile"><div class="ft-tv">{{ state_attr(e, 'ev_pct') }}%</div><div class="ft-tl">km elektrisch</div></div>
+    <div class="ft-tile"><div class="ft-tv">{{ f(state_attr(e, 'l100'), 1) }}</div><div class="ft-tl">l/100 km Ø · {{ f(state_attr(e, 'fuel_l')) }} l gesamt</div></div>
+    <div class="ft-tile"><div class="ft-tv">{{ f(state_attr(e, 'longest_km'), 1) }}<small>km</small></div><div class="ft-tl">längste Fahrt{% if state_attr(e, 'longest_date') %} · {{ state_attr(e, 'longest_date') }}{% endif %}</div></div>
+  </div>
+  {% if cnt == 0 %}
+  <div class="ft-empty">Keine Fahrten in diesem Zeitraum.</div>
+  {% else %}
+  <div class="ft-h">km pro {{ state_attr(e, 'bucket') }} <span>(grün = elektrisch gefahrener Anteil)</span></div>
+  <div class="ft-chart" style="gap:{{ 8 if nb <= 14 else 3 }}px">
+    {% for m in buckets %}
+    {% set h = ((m.km / mx * 140) | round(0) | int) %}
+    {% set evh = ((m.ev_km / mx * 140) | round(0) | int) %}
+    <div class="ft-col">{% if nb <= 14 %}<div class="ft-val">{{ f(m.km) if m.km > 0 else '' }}</div>{% endif %}<div class="ft-bar{{ ' z' if m.km == 0 else '' }}" style="height:{{ [h, 2] | max if m.km > 0 else 0 }}px;{% if nb > 14 %}width:100%;border-radius:3px{% endif %}"><i style="height:{{ [h - evh, 0] | max }}px"></i><i class="ev" style="height:{{ evh }}px"></i></div><div class="ft-lab" style="{% if nb > 14 %}font-size:8.5px{% endif %}">{{ m.label }}</div></div>
+    {% endfor %}
+  </div>
+  <div class="ft-cols">
+    <div>
+      <div class="ft-h">Pro {{ state_attr(e, 'bucket') }}</div>
+      <table class="ft-tab">
+        <tr><th>{{ state_attr(e, 'bucket') }}</th><th>Fahrten</th><th>km</th><th>Zeit</th><th>EV</th><th>l/100</th><th>Score</th></tr>
+        {% for m in buckets | reverse %}{% if m.trips > 0 %}
+        <tr><td>{{ m.tlabel }}</td><td>{{ m.trips }}</td><td class="b">{{ f(m.km, 1) }}</td><td>{{ m.hours_label }}</td><td>{{ m.ev_pct }}%</td><td>{{ f(m.l100, 1) }}</td><td>{{ pill(m.score) }}</td></tr>
+        {% endif %}{% endfor %}
+      </table>
+    </div>
+    <div>
+      <div class="ft-h">Wann du fährst <span>(km pro Tag und Stunde)</span></div>
+      <div class="ft-heat">
+        <b></b>{% for hr in range(0, 24, 3) %}<u>{{ hr }}</u>{% endfor %}
+        {% for d in range(7) %}
+        <b>{{ days[d] }}</b>{% for hr in range(24) %}{% set v = heat[d * 24 + hr] if heat | length > d * 24 + hr else 0 %}<s title="{{ days[d] }} {{ hr }}:00 · {{ f(v, 1) }} km" {% if v > 0 %}style="background:color-mix(in srgb,var(--primary-color) {{ (12 + 88 * ((v / hmx) ** 0.6)) | round(0) | int }}%,transparent);border-color:transparent"{% endif %}></s>{% endfor %}
+        {% endfor %}
+      </div>
+      <div class="ft-h">Letzte Fahrten</div>
+      <div>
+        {% for t in recent %}
+        <div class="ft-trip"><div class="ft-tm"><b>{{ t.date }} · {{ t.time }}</b><span>{{ t.mins }} min · {{ t.speed }} km/h · {{ f(t.l100, 1) }} l/100 · {{ t.ev_pct }}% EV</span></div><div class="ft-km">{{ f(t.km, 1) }}<small>km</small></div>{{ pill(t.score) }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="ft-foot"><ha-icon icon="mdi:information-outline"></ha-icon><span>Die Historie wird dauerhaft von der Toyota-Integration gespeichert und bei neuen Fahrten ergänzt.{% if cnt > 0 %} Ø Score: {{ state_attr(e, 'score') }}.{% endif %}</span></div>
+</div>

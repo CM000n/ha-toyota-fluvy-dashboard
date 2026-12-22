@@ -1,0 +1,6 @@
+{% set rep = states('sensor.corolla_status_last_reported_by_car') %}
+{% set rep_ok = rep not in ['unknown', 'unavailable', 'none', ''] %}
+{% set age = (as_timestamp(now()) - as_timestamp(rep)) if rep_ok else 0 %}
+{% set age_txt = (('vor ' ~ ((age / 60) | round(0) | int) ~ ' Min') if age < 3600 else (('vor ' ~ ((age / 3600) | round(0) | int) ~ ' Std') if age < 172800 else ('vor ' ~ ((age / 86400) | round(0) | int) ~ ' Tagen'))) if rep_ok else '–' %}
+<style>.cf{color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:center;padding:2px 4px}.cf ha-icon{--mdc-icon-size:16px;flex:none;color:var(--primary-color)}</style>
+<div class="cf"><ha-icon icon="mdi:car-clock"></ha-icon><span>Zuletzt vom Fahrzeug gemeldet: {{ age_txt }}{% if rep_ok %} · {{ as_timestamp(rep) | timestamp_custom('%d.%m.%Y um %H:%M Uhr') }}{% endif %}</span></div>

@@ -1,0 +1,53 @@
+<style>
+.c{container-type:inline-size;color:var(--primary-text-color);font-size:13px;--ok:#8fbf8a;--warn:#f3c48c;--bad:#f0a199;--ev:#8fbf8a;--line:var(--divider-color,rgba(255,255,255,.1));--tile:rgba(255,255,255,.045)}
+.c *{box-sizing:border-box}
+.c-in{display:flex;flex-direction:column}
+.c-head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.c-ico{width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--primary-color) 18%,transparent);color:var(--primary-color);display:flex;align-items:center;justify-content:center;flex:none}
+.c-ico ha-icon{--mdc-icon-size:22px}
+.c-t{font-size:16px;font-weight:600;line-height:1.2}
+.c-s{color:var(--secondary-text-color);font-size:12px;margin-top:2px}
+.c-grid{display:grid;gap:8px}
+.c-tile{background:var(--tile);border-radius:14px;padding:12px 12px 10px;min-width:0}
+.c-top{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:11px;margin-bottom:8px}
+.c-top ha-icon{--mdc-icon-size:16px;color:var(--primary-color);flex:none}
+.c-v{font-size:22px;font-weight:600;line-height:1.15;white-space:nowrap}
+.c-v small{font-size:12px;font-weight:500;color:var(--secondary-text-color);margin-left:2px}
+.c-v.ok{color:var(--ok)}.c-v.warn{color:var(--warn)}.c-v.bad{color:var(--bad)}
+.c-l{color:var(--secondary-text-color);font-size:11px;margin-top:4px;line-height:1.35}
+.c-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden;display:flex}
+.c-bar i{display:block;height:100%;background:var(--primary-color)}
+.c-bar i.ev{background:var(--ev)}.c-bar i.ok{background:var(--ok)}.c-bar i.warn{background:var(--warn)}.c-bar i.bad{background:var(--bad)}
+.c-foot{margin-top:12px;color:var(--secondary-text-color);font-size:11.5px;display:flex;gap:8px;align-items:flex-start}
+.c-foot ha-icon{--mdc-icon-size:16px;flex:none}
+.c-pill{display:inline-block;min-width:30px;text-align:center;border-radius:9px;padding:2px 7px;font-size:11px;font-weight:600}
+.c-pill.g{background:rgba(143,191,138,.22);color:#a9d6a4}.c-pill.o{background:rgba(245,186,120,.22);color:#f3c48c}.c-pill.r{background:rgba(232,128,120,.22);color:#f0a199}
+@container (min-width:420px){.c-in{min-height:340px}}
+</style>
+{% macro f(x, d=0) %}{{ ('{:,.%df}' % d).format(x | float(0)) | replace(',', '§') | replace('.', ',') | replace('§', '.') }}{% endmacro %}
+{% macro ring(v, size, label, sub) %}
+  {% set p = [[v | float(0), 0] | max, 100] | min %}
+  {% set c = 'ok' if p >= 80 else ('warn' if p >= 60 else 'bad') %}
+  <svg viewBox="0 0 120 120" style="width:{{ size }}px;height:{{ size }}px"><circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/>{% if v is not none and p > 0 %}<circle cx="60" cy="60" r="48" fill="none" stroke="var(--{{ c }})" stroke-width="9" stroke-linecap="round" stroke-dasharray="{{ (p / 100 * 301.6) | round(1) }} 301.6" transform="rotate(-90 60 60)"/>{% endif %}<text x="60" y="60" text-anchor="middle" dominant-baseline="central" fill="var(--primary-text-color)" font-size="{{ 38 if size > 90 else 40 }}" font-weight="600">{{ p | round(0) | int if v is not none and p > 0 else '–' }}</text></svg>
+{% endmacro %}
+{% set ls = 'sensor.aussenbereich_corolla_last_trip_score' %}
+{% set sc = states(ls) | int(none) %}
+{% set acc = state_attr(ls, 'acceleration') %}
+{% set brk = state_attr(ls, 'braking') %}
+{% set ts = state_attr(ls, 'start_ts') %}
+{% set dist = state_attr(ls, 'distance_m') %}
+{% macro hint() %}{% if sc is none %}Noch keine Bewertung.{% else %}{{ 'Sehr gut.' if sc >= 85 else ('Gut.' if sc >= 70 else 'Ausbaufähig.') }}{% if acc is not none and brk is not none and sc < 90 %} {{ 'Bremse früher und gleichmäßiger.' if brk < acc else 'Beschleunige gleichmäßiger.' }}{% endif %}{% endif %}{% endmacro %}
+{% macro bar(label, v) %}<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="width:78px;color:var(--secondary-text-color);font-size:11.5px">{{ label }}</span><div class="c-bar" style="flex:1;margin:0"><i class="{{ 'ok' if (v | float(0)) >= 80 else ('warn' if (v | float(0)) >= 60 else 'bad') }}" style="width:{{ v | float(0) }}%"></i></div><b style="width:24px;text-align:right">{{ v if v is not none else '–' }}</b></div>{% endmacro %}
+<div class="c"><div class="c-in">
+  <div class="c-head"><div class="c-ico"><ha-icon icon="mdi:steering"></ha-icon></div><div><div class="c-t">Fahrbewertung</div><div class="c-s">Letzte Fahrt{% if ts %}: {{ as_timestamp(ts) | timestamp_custom('%d.%m. %H:%M') }}{% endif %}{% if dist %} · {{ f(dist / 1000, 1) }} km{% endif %}</div></div></div>
+  <div style="display:flex;gap:16px;align-items:center;flex:1">
+    <div style="flex:none">{{ ring(sc, 104, '', '') }}</div>
+    <div style="flex:1;min-width:0">{{ bar('Beschleunigung', acc) }}{{ bar('Bremsen', brk) }}<div class="c-l" style="margin-top:8px">{{ hint() }}</div></div>
+  </div>
+  <div class="c-top" style="margin:16px 0 8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Hybrid-Score (Eco)</div>
+  <div style="display:flex;justify-content:space-between;text-align:center;flex:1;align-items:center">
+    {% for l, e in [('Heute', 'sensor.corolla_aktuelle_tagesstatistiken'), ('Woche', 'sensor.corolla_aktuelle_wochenstatistiken'), ('Monat', 'sensor.corolla_aktuelle_monatsstatistiken'), ('Jahr', 'sensor.corolla_aktuelle_jahresstatistiken')] %}
+    <div>{{ ring(state_attr(e, 'Hybrid_score'), 56, l, '') }}<div class="c-l" style="margin-top:2px">{{ l }}</div></div>
+    {% endfor %}
+  </div>
+</div></div>

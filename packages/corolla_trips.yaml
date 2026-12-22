@@ -1,0 +1,339 @@
+# Corolla: persistent trip history (ha_toyota >= 4.2.0) as sensors for the Fluvy trip card.
+# toyota.get_trip_history only answers as a service response, so a trigger-based
+# template sensor calls it and aggregates the stored trips once per period
+# (this/last week, month, year and total). The card picks one via the helper below.
+# https://www.home-assistant.io/integrations/template/#trigger-based-template-sensors
+input_select:
+  corolla_fahrten_zeitraum:
+    name: "Corolla Fahrten Zeitraum"
+    icon: mdi:calendar-range
+    options:
+      - "Diese Woche"
+      - "Letzte Woche"
+      - "Dieser Monat"
+      - "Letzter Monat"
+      - "Dieses Jahr"
+      - "Letztes Jahr"
+      - "Gesamt"
+
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/30"
+      - trigger: state
+        entity_id: sensor.aussenbereich_corolla_recent_trips
+        attribute: last_trip_label
+      - trigger: event
+        event_type: corolla_trips_update
+    actions:
+      - action: toyota.get_trip_history
+        data:
+          device_id: YOUR_TOYOTA_DEVICE_ID
+        response_variable: h
+      - condition: template
+        value_template: "{{ (h.trips | default([], true) | length) > 0 }}"
+      - variables:
+          stats: >
+            {%- set trips = h.trips | default([], true) -%}
+            {%- set svcs = state_attr('sensor.aussenbereich_corolla_last_service_detail', 'services') or [] -%}
+            {%- set mnl = svcs | selectattr('category', 'eq', 'MNT') | map(attribute='date') | list | sort -%}
+            {%- set hsl = svcs | selectattr('category', 'eq', 'HSC') | map(attribute='date') | list | sort -%}
+            {%- set mnt_d = (mnl | last) if mnl else '9999-99-99' -%}
+            {%- set hsc_d = (hsl | last) if hsl else '9999-99-99' -%}
+            {%- set today = now().date() -%}
+            {%- set d30 = (today - timedelta(days=29)).strftime('%Y-%m-%d') -%}
+            {%- set keys = ['week', 'lastweek', 'month', 'lastmonth', 'year', 'lastyear', 'total'] -%}
+            {%- set wk0 = today - timedelta(days=today.weekday()) -%}
+            {%- set m0 = today.replace(day=1) -%}
+            {%- set pm_end = m0 - timedelta(days=1) -%}
+            {%- set pm0 = pm_end.replace(day=1) -%}
+            {%- set m_end = (m0.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1) -%}
+            {%- set y0 = today.replace(month=1, day=1) -%}
+            {%- set py0 = y0.replace(year=today.year - 1) -%}
+            {%- set SD = [wk0, wk0 - timedelta(days=7), m0, pm0, y0, py0, y0] -%}
+            {%- set ED = [wk0 + timedelta(days=6), wk0 - timedelta(days=1), m_end, pm_end, y0.replace(month=12, day=31), py0.replace(month=12, day=31), today] -%}
+            {%- set S = SD | map('string') | list -%}
+            {%- set E = ED | map('string') | list -%}
+            {%- set S = S[:6] + ['0000-00-00'] -%}
+            {%- set E = E[:6] + ['9999-99-99'] -%}
+            {%- set mn = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'] -%}
+            {%- set wd = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] -%}
+            {%- set blank = {'t': [0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, ''], 'b': {}, 'h': {}, 'r': []} -%}
+            {%- set ns = namespace(hm=0.0, hh=0.0, daily={}, P={'week': blank, 'lastweek': blank, 'month': blank, 'lastmonth': blank, 'year': blank, 'lastyear': blank, 'total': blank}) -%}
+            {%- for t in trips -%}
+              {%- set st = t.stats or {} -%}
+              {%- set d = (st.distance_m or 0) | float(0) -%}
+              {%- set sec = (st.duration_s or 0) | float(0) -%}
+              {%- set ev = (st.ev_distance_m or 0) | float(0) -%}
+              {%- set f = (st.fuel_consumption_ml or 0) | float(0) -%}
+              {%- set g = (t.scores or {}).global -%}
+              {%- set dl = as_local(as_datetime(t.start_ts)) -%}
+              {%- set ds = dl.strftime('%Y-%m-%d') -%}
+              {%- set hk = (dl.weekday() * 24 + dl.hour) | string -%}
+              {%- if ds >= mnt_d -%}{%- set ns.hm = ns.hm + sec -%}{%- endif -%}
+              {%- if ds >= hsc_d -%}{%- set ns.hh = ns.hh + sec -%}{%- endif -%}
+              {%- if ds >= d30 -%}{%- set o30 = ns.daily.get(ds, [0.0, 0.0]) -%}{%- set ns.daily = ns.daily | combine({ds: [o30[0] + d, o30[1] + ev]}) -%}{%- endif -%}
+              {%- for i in range(7) -%}
+                {%- if S[i] <= ds and ds <= E[i] -%}
+                  {%- set key = keys[i] -%}
+                  {%- set o = ns.P[key] -%}
+                  {%- set t0 = o.t -%}
+                  {%- set bk = ds if i < 4 else ds[:7] -%}
+                  {%- set bo = o.b.get(bk, [0, 0.0, 0.0, 0.0, 0.0, 0.0, 0]) -%}
+                  {%- set big = d > t0[7] -%}
+                  {%- set nt = [t0[0] + 1, t0[1] + d, t0[2] + sec, t0[3] + ev, t0[4] + f, t0[5] + (g or 0), t0[6] + (1 if g else 0), (d if big else t0[7]), (t.start_ts if big else t0[8])] -%}
+                  {%- set nb = [bo[0] + 1, bo[1] + d, bo[2] + sec, bo[3] + ev, bo[4] + f, bo[5] + (g or 0), bo[6] + (1 if g else 0)] -%}
+                  {%- if o.r | length < 10 -%}
+                    {%- set nr = o.r + [{
+                      'date': wd[dl.weekday()] ~ ', ' ~ dl.strftime('%d.%m.'),
+                      'time': dl.strftime('%H:%M'),
+                      'mins': ((st.duration_s or 0) / 60) | round(0) | int,
+                      'speed': (st.average_speed_kmh or 0) | round(0) | int,
+                      'l100': (((st.fuel_consumption_ml or 0) / d * 100) | round(1)) if d else 0,
+                      'ev_pct': (((st.ev_distance_m or 0) / d * 100) | round(0) | int) if d else 0,
+                      'km': (d / 1000) | round(1),
+                      'score': g
+                    }] -%}
+                  {%- else -%}
+                    {%- set nr = o.r -%}
+                  {%- endif -%}
+                  {%- set ns.P = ns.P | combine({key: {'t': nt, 'b': o.b | combine({bk: nb}), 'h': o.h | combine({hk: o.h.get(hk, 0) + d}), 'r': nr}}) -%}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endfor -%}
+            {%- set titles = ['Diese Woche', 'Letzte Woche', 'Dieser Monat', 'Letzter Monat', 'Dieses Jahr', 'Letztes Jahr', 'Gesamt'] -%}
+            {%- set out = namespace(r={}) -%}
+            {%- for i in range(7) -%}
+              {%- set key = keys[i] -%}
+              {%- set o = ns.P[key] -%}
+              {%- set t0 = o.t -%}
+              {%- set bl = namespace(l=[]) -%}
+              {%- if i < 4 -%}
+                {%- for j in range(((ED[i] - SD[i]).days) + 1) -%}
+                  {%- set day = SD[i] + timedelta(days=j) -%}
+                  {%- set v = o.b.get(day.strftime('%Y-%m-%d'), [0, 0.0, 0.0, 0.0, 0.0, 0.0, 0]) -%}
+                  {%- set bl.l = bl.l + [{
+                    'label': wd[j] if i < 2 else (day.day | string),
+                    'tlabel': wd[day.weekday()] ~ ' ' ~ day.strftime('%d.%m.'),
+                    'trips': v[0],
+                    'km': (v[1] / 1000) | round(1),
+                    'hours_label': ((v[2] // 3600) | int) ~ 'h ' ~ ('%02d' % (((v[2] % 3600) // 60) | int)) ~ 'm',
+                    'ev_km': (v[3] / 1000) | round(1),
+                    'ev_pct': ((v[3] / v[1] * 100) | round(0) | int) if v[1] else 0,
+                    'l100': ((v[4] / v[1] * 100) | round(1)) if v[1] else 0,
+                    'score': ((v[5] / v[6]) | round(0) | int) if v[6] else 0
+                  }] -%}
+                {%- endfor -%}
+              {%- else -%}
+                {%- set mk = namespace(l=[]) -%}
+                {%- if i < 6 -%}
+                  {%- for mth in range(1, 13) -%}{%- set mk.l = mk.l + [SD[i].strftime('%Y') ~ '-' ~ ('%02d' % mth)] -%}{%- endfor -%}
+                {%- else -%}
+                  {%- set mk.l = o.b | list | sort -%}
+                {%- endif -%}
+                {%- for bk in mk.l -%}
+                  {%- set v = o.b.get(bk, [0, 0.0, 0.0, 0.0, 0.0, 0.0, 0]) -%}
+                  {%- set lab = mn[(bk[5:7] | int) - 1] ~ " '" ~ bk[2:4] -%}
+                  {%- set bl.l = bl.l + [{
+                    'label': mn[(bk[5:7] | int) - 1] if i == 4 or i == 5 else lab,
+                    'tlabel': lab,
+                    'trips': v[0],
+                    'km': (v[1] / 1000) | round(1),
+                    'hours_label': ((v[2] // 3600) | int) ~ 'h ' ~ ('%02d' % (((v[2] % 3600) // 60) | int)) ~ 'm',
+                    'ev_km': (v[3] / 1000) | round(1),
+                    'ev_pct': ((v[3] / v[1] * 100) | round(0) | int) if v[1] else 0,
+                    'l100': ((v[4] / v[1] * 100) | round(1)) if v[1] else 0,
+                    'score': ((v[5] / v[6]) | round(0) | int) if v[6] else 0
+                  }] -%}
+                {%- endfor -%}
+              {%- endif -%}
+              {%- set hl = namespace(l=[]) -%}
+              {%- for x in range(168) -%}{%- set hl.l = hl.l + [(o.h.get(x | string, 0) / 1000) | round(1)] -%}{%- endfor -%}
+              {%- if i == 6 -%}
+                {%- set rng = (as_local(as_datetime(h.first_trip)).strftime('%d.%m.%Y') ~ ' → ' ~ as_local(as_datetime(h.last_trip)).strftime('%d.%m.%Y')) if h.first_trip else '' -%}
+              {%- elif i < 4 -%}
+                {%- set rng = SD[i].strftime('%d.%m.') ~ ' – ' ~ ED[i].strftime('%d.%m.%Y') -%}
+              {%- else -%}
+                {%- set rng = SD[i].strftime('%Y') -%}
+              {%- endif -%}
+              {%- set out.r = out.r | combine({key: {
+                'title': titles[i],
+                'range': rng,
+                'bucket': 'Tag' if i < 4 else 'Monat',
+                'count': t0[0],
+                'km': (t0[1] / 1000) | round(1),
+                'hours_label': ((t0[2] // 3600) | int) ~ 'h ' ~ ('%02d' % (((t0[2] % 3600) // 60) | int)) ~ 'm',
+                'ev_pct': ((t0[3] / t0[1] * 100) | round(0) | int) if t0[1] else 0,
+                'l100': ((t0[4] / t0[1] * 100) | round(1)) if t0[1] else 0,
+                'fuel_l': (t0[4] / 1000) | round(0) | int,
+                'longest_km': (t0[7] / 1000) | round(1),
+                'longest_date': as_local(as_datetime(t0[8])).strftime('%d.%m.%Y') if t0[8] else '',
+                'score': ((t0[5] / t0[6]) | round(0) | int) if t0[6] else 0,
+                'buckets': bl.l,
+                'heat': hl.l,
+                'recent': o.r
+              }}) -%}
+            {%- endfor -%}
+            {%- set dl2 = namespace(l=[]) -%}
+            {%- for j in range(30) -%}
+              {%- set day = today - timedelta(days=29 - j) -%}
+              {%- set v = ns.daily.get(day.strftime('%Y-%m-%d'), [0.0, 0.0]) -%}
+              {%- set dl2.l = dl2.l + [{'date': day.strftime('%d.%m.'), 'wd': wd[day.weekday()], 'km': (v[0] / 1000) | round(1), 'ev_km': (v[1] / 1000) | round(1)}] -%}
+            {%- endfor -%}
+            {{ out.r | combine({'extra': {
+              'daily': dl2.l,
+              'mnt_date': mnt_d if mnl else '',
+              'hsc_date': hsc_d if hsl else '',
+              'hours_mnt': (ns.hm / 3600) | round(1),
+              'hours_hsc': (ns.hh / 3600) | round(1),
+              'hist_start': h.first_trip | default('')
+            }}) }}
+    sensor:
+      - name: "Corolla Fahrtenhistorie"
+        unique_id: corolla_fahrtenhistorie
+        icon: mdi:map-marker-path
+        state: "{{ stats.total.count }}"
+        attributes:
+          title: "{{ stats.total.title }}"
+          range: "{{ stats.total.range }}"
+          bucket: "{{ stats.total.bucket }}"
+          count: "{{ stats.total.count }}"
+          km: "{{ stats.total.km }}"
+          hours_label: "{{ stats.total.hours_label }}"
+          ev_pct: "{{ stats.total.ev_pct }}"
+          l100: "{{ stats.total.l100 }}"
+          fuel_l: "{{ stats.total.fuel_l }}"
+          longest_km: "{{ stats.total.longest_km }}"
+          longest_date: "{{ stats.total.longest_date }}"
+          score: "{{ stats.total.score }}"
+          buckets: "{{ stats.total.buckets }}"
+          heat: "{{ stats.total.heat }}"
+          recent: "{{ stats.total.recent }}"
+          daily: "{{ stats.extra.daily }}"
+          mnt_date: "{{ stats.extra.mnt_date }}"
+          hsc_date: "{{ stats.extra.hsc_date }}"
+          hours_mnt: "{{ stats.extra.hours_mnt }}"
+          hours_hsc: "{{ stats.extra.hours_hsc }}"
+          hist_start: "{{ stats.extra.hist_start }}"
+      - name: "Corolla Fahrten Diese Woche"
+        unique_id: corolla_fahrten_week
+        icon: mdi:map-marker-path
+        state: "{{ stats.week.count }}"
+        attributes:
+          title: "{{ stats.week.title }}"
+          range: "{{ stats.week.range }}"
+          bucket: "{{ stats.week.bucket }}"
+          count: "{{ stats.week.count }}"
+          km: "{{ stats.week.km }}"
+          hours_label: "{{ stats.week.hours_label }}"
+          ev_pct: "{{ stats.week.ev_pct }}"
+          l100: "{{ stats.week.l100 }}"
+          fuel_l: "{{ stats.week.fuel_l }}"
+          longest_km: "{{ stats.week.longest_km }}"
+          longest_date: "{{ stats.week.longest_date }}"
+          score: "{{ stats.week.score }}"
+          buckets: "{{ stats.week.buckets }}"
+          heat: "{{ stats.week.heat }}"
+          recent: "{{ stats.week.recent }}"
+      - name: "Corolla Fahrten Letzte Woche"
+        unique_id: corolla_fahrten_lastweek
+        icon: mdi:map-marker-path
+        state: "{{ stats.lastweek.count }}"
+        attributes:
+          title: "{{ stats.lastweek.title }}"
+          range: "{{ stats.lastweek.range }}"
+          bucket: "{{ stats.lastweek.bucket }}"
+          count: "{{ stats.lastweek.count }}"
+          km: "{{ stats.lastweek.km }}"
+          hours_label: "{{ stats.lastweek.hours_label }}"
+          ev_pct: "{{ stats.lastweek.ev_pct }}"
+          l100: "{{ stats.lastweek.l100 }}"
+          fuel_l: "{{ stats.lastweek.fuel_l }}"
+          longest_km: "{{ stats.lastweek.longest_km }}"
+          longest_date: "{{ stats.lastweek.longest_date }}"
+          score: "{{ stats.lastweek.score }}"
+          buckets: "{{ stats.lastweek.buckets }}"
+          heat: "{{ stats.lastweek.heat }}"
+          recent: "{{ stats.lastweek.recent }}"
+      - name: "Corolla Fahrten Dieser Monat"
+        unique_id: corolla_fahrten_month
+        icon: mdi:map-marker-path
+        state: "{{ stats.month.count }}"
+        attributes:
+          title: "{{ stats.month.title }}"
+          range: "{{ stats.month.range }}"
+          bucket: "{{ stats.month.bucket }}"
+          count: "{{ stats.month.count }}"
+          km: "{{ stats.month.km }}"
+          hours_label: "{{ stats.month.hours_label }}"
+          ev_pct: "{{ stats.month.ev_pct }}"
+          l100: "{{ stats.month.l100 }}"
+          fuel_l: "{{ stats.month.fuel_l }}"
+          longest_km: "{{ stats.month.longest_km }}"
+          longest_date: "{{ stats.month.longest_date }}"
+          score: "{{ stats.month.score }}"
+          buckets: "{{ stats.month.buckets }}"
+          heat: "{{ stats.month.heat }}"
+          recent: "{{ stats.month.recent }}"
+      - name: "Corolla Fahrten Letzter Monat"
+        unique_id: corolla_fahrten_lastmonth
+        icon: mdi:map-marker-path
+        state: "{{ stats.lastmonth.count }}"
+        attributes:
+          title: "{{ stats.lastmonth.title }}"
+          range: "{{ stats.lastmonth.range }}"
+          bucket: "{{ stats.lastmonth.bucket }}"
+          count: "{{ stats.lastmonth.count }}"
+          km: "{{ stats.lastmonth.km }}"
+          hours_label: "{{ stats.lastmonth.hours_label }}"
+          ev_pct: "{{ stats.lastmonth.ev_pct }}"
+          l100: "{{ stats.lastmonth.l100 }}"
+          fuel_l: "{{ stats.lastmonth.fuel_l }}"
+          longest_km: "{{ stats.lastmonth.longest_km }}"
+          longest_date: "{{ stats.lastmonth.longest_date }}"
+          score: "{{ stats.lastmonth.score }}"
+          buckets: "{{ stats.lastmonth.buckets }}"
+          heat: "{{ stats.lastmonth.heat }}"
+          recent: "{{ stats.lastmonth.recent }}"
+      - name: "Corolla Fahrten Dieses Jahr"
+        unique_id: corolla_fahrten_year
+        icon: mdi:map-marker-path
+        state: "{{ stats.year.count }}"
+        attributes:
+          title: "{{ stats.year.title }}"
+          range: "{{ stats.year.range }}"
+          bucket: "{{ stats.year.bucket }}"
+          count: "{{ stats.year.count }}"
+          km: "{{ stats.year.km }}"
+          hours_label: "{{ stats.year.hours_label }}"
+          ev_pct: "{{ stats.year.ev_pct }}"
+          l100: "{{ stats.year.l100 }}"
+          fuel_l: "{{ stats.year.fuel_l }}"
+          longest_km: "{{ stats.year.longest_km }}"
+          longest_date: "{{ stats.year.longest_date }}"
+          score: "{{ stats.year.score }}"
+          buckets: "{{ stats.year.buckets }}"
+          heat: "{{ stats.year.heat }}"
+          recent: "{{ stats.year.recent }}"
+      - name: "Corolla Fahrten Letztes Jahr"
+        unique_id: corolla_fahrten_lastyear
+        icon: mdi:map-marker-path
+        state: "{{ stats.lastyear.count }}"
+        attributes:
+          title: "{{ stats.lastyear.title }}"
+          range: "{{ stats.lastyear.range }}"
+          bucket: "{{ stats.lastyear.bucket }}"
+          count: "{{ stats.lastyear.count }}"
+          km: "{{ stats.lastyear.km }}"
+          hours_label: "{{ stats.lastyear.hours_label }}"
+          ev_pct: "{{ stats.lastyear.ev_pct }}"
+          l100: "{{ stats.lastyear.l100 }}"
+          fuel_l: "{{ stats.lastyear.fuel_l }}"
+          longest_km: "{{ stats.lastyear.longest_km }}"
+          longest_date: "{{ stats.lastyear.longest_date }}"
+          score: "{{ stats.lastyear.score }}"
+          buckets: "{{ stats.lastyear.buckets }}"
+          heat: "{{ stats.lastyear.heat }}"
+          recent: "{{ stats.lastyear.recent }}"
